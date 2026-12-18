@@ -4,7 +4,7 @@
 
 A Chrome extension and a local MCP server that let an AI agent read and operate web pages, but only in the tabs you approve.
 
-**Status:** developer preview 0.3.1 for macOS and Windows 10/11, with Chrome 125 or later. You load the extension unpacked. It is not in the Chrome Web Store: a draft listing is saved but has not been submitted.
+**Status:** version 0.3.1 is on the [Chrome Web Store](https://chromewebstore.google.com/detail/mppejcndepnklbbjjjdgbobmjfhhddfe). It supports macOS and Windows 10/11, with Chrome 125 or later. The extension also needs a small companion program on your computer; see [Install](#install).
 
 ## How it works
 
@@ -54,12 +54,13 @@ The blocklist stops the agent from reading or acting on a site. It does not hide
 
 Chrome permissions used: `activeTab`, `debugger`, `nativeMessaging`, `storage`, and `alarms`. `debugger` is a powerful permission, and Chrome itself would allow more than this project uses. The code limits it to the tabs you approved, the sites in scope, and the tools listed above.
 
-## Install the developer preview
+## Install
 
-You need Chrome 125 or later and Node.js 22.22.2 or later.
+You need Chrome 125 or later, Node.js 22.22.2 or later, and an MCP client that can start a stdio server.
 
-1. Download the source ZIP from the [0.3.1 release](https://github.com/Tianchen-tech/local-chrome-control/releases/tag/v0.3.1) and extract it to a folder you will not move.
-2. Open a terminal in that folder and run the commands for your system. Without `--install`, the installer only shows what it would create.
+1. Add the extension from the [Chrome Web Store](https://chromewebstore.google.com/detail/mppejcndepnklbbjjjdgbobmjfhhddfe).
+2. Download the [companion program](https://github.com/Tianchen-tech/local-chrome-control/releases/download/v0.3.1-store.1/local-chrome-control-0.3.1-store-companion.zip) from the [matching release](https://github.com/Tianchen-tech/local-chrome-control/releases/tag/v0.3.1-store.1) and extract it to a folder you will not move.
+3. Open a terminal in that folder and run the commands for your system. Without `--install`, the installer only shows what it would create. Check that `allowed_extension` is `chrome-extension://mppejcndepnklbbjjjdgbobmjfhhddfe/`.
 
    macOS:
 
@@ -76,13 +77,16 @@ You need Chrome 125 or later and Node.js 22.22.2 or later.
    node .\scripts\windows-setup.mjs --install
    ```
 
-3. In `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and select the `extension` folder.
 4. Add the printed `mcp_command` and `mcp_args` to your MCP client as a stdio server.
 5. Open the page you want to share, click the extension, choose a mode, and approve the tab.
 
 The popup is in Chinese for now. **允许控制此标签页** means "Allow control of this tab", **停止控制** means "Stop control", and the modes are **只读** (Read-only), **标准** (Standard), and **扩展** (Extended).
 
 Run `node scripts/doctor.mjs` to check the connection. To remove it, stop control in the popup, then run the install command for your system with `--uninstall` instead of `--install`.
+
+### Developer preview
+
+The `main` branch and the [0.3.1 source release](https://github.com/Tianchen-tech/local-chrome-control/releases/tag/v0.3.1) are for development. You load their `extension` folder unpacked in `chrome://extensions`, and it has a different extension ID. Both versions use the same companion registration, so uninstall one before you install the other.
 
 ## Tests
 

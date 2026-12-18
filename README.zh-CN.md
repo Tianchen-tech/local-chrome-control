@@ -1,8 +1,8 @@
 [English](README.md)
 
-## Chrome 商店发布准备
+## Chrome 应用商店
 
-商店草稿已由发布者保存，条目 ID 为 `mppejcndepnklbbjjjdgbobmjfhhddfe`；尚未送审或上架。[商店身份配套候选](https://github.com/Tianchen-tech/local-chrome-control/releases/tag/v0.3.1-store.1)在独立分支绑定，不改变 main 的开发身份。[安装与支持](https://tianchen-tech.github.io/local-chrome-control/setup.html) · [隐私政策](https://tianchen-tech.github.io/local-chrome-control/privacy.html) · [审核验收说明](docs/REVIEWER.md)。
+0.3.1 已在 [Chrome 应用商店](https://chromewebstore.google.com/detail/mppejcndepnklbbjjjdgbobmjfhhddfe)上架，条目 ID 为 `mppejcndepnklbbjjjdgbobmjfhhddfe`。商店版需要另外安装[配套的本机连接程序](https://github.com/Tianchen-tech/local-chrome-control/releases/tag/v0.3.1-store.1)，它在独立分支绑定商店身份，不改变 main 的开发身份。[安装与支持](https://tianchen-tech.github.io/local-chrome-control/setup.html) · [隐私政策](https://tianchen-tech.github.io/local-chrome-control/privacy.html) · [审核验收说明](docs/REVIEWER.md)。
 
 ## 0.3.1 预览：新弹窗、新图标与 Windows 支持
 
