@@ -1,7 +1,7 @@
 # Local Chrome Control 0.3.1 — reviewer instructions
 
 Chrome Web Store item: `mppejcndepnklbbjjjdgbobmjfhhddfe`.
-The publisher has saved a draft. This candidate has not been submitted, approved or published in the store.
+Version 0.3.1 is live on the [Chrome Web Store](https://chromewebstore.google.com/detail/mppejcndepnklbbjjjdgbobmjfhhddfe).
 
 ## Requirements and download
 
@@ -19,7 +19,7 @@ Use Chrome 125+, Node.js 22.22.2+, macOS or Windows, and a local MCP client capa
 2. macOS: run `node scripts/prepare.mjs`, then `node scripts/install.mjs` to preview. Windows: run `node scripts/windows-setup.mjs` to preview. Check that `allowed_extension` is exactly `chrome-extension://mppejcndepnklbbjjjdgbobmjfhhddfe/`.
 3. macOS: run `node scripts/install.mjs --install`. Windows: run `node scripts/windows-setup.mjs --install`. The installer registers this user's host and refuses to overwrite another installation. If using the developer preview, uninstall its registration from its original directory first. Its extension ID is different.
 4. Configure your local MCP client using the absolute Node executable and `server/mcp.mjs` path printed by the preview. The generated `.mcp.json` contains those local paths.
-5. Test the browser extension attached to this store item. Before store availability, the extracted `extension` folder can be loaded in an isolated test Chrome profile via `chrome://extensions` → Developer mode → Load unpacked. Its public key gives the same store ID. Loading unpacked does not prove installation from the store.
+5. Test the browser extension attached to this store item. Install it from the store. For an isolated check, the extracted `extension` folder can also be loaded in an isolated test Chrome profile via `chrome://extensions` → Developer mode → Load unpacked. Its public key gives the same store ID. Loading unpacked does not prove installation from the store.
 
 ## Consent and synthetic acceptance
 
