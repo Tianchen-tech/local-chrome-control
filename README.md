@@ -1,82 +1,112 @@
-## Chrome 商店发布准备
+# Local Chrome Control
 
-商店草稿已由发布者保存，条目 ID 为 `mppejcndepnklbbjjjdgbobmjfhhddfe`；尚未送审或上架。[商店身份配套候选](https://github.com/Tianchen-tech/local-chrome-control/releases/tag/v0.3.1-store.1)在独立分支绑定，不改变 main 的开发身份。[安装与支持](https://tianchen-tech.github.io/local-chrome-control/setup.html) · [隐私政策](https://tianchen-tech.github.io/local-chrome-control/privacy.html) · [审核验收说明](docs/REVIEWER.md)。
+[中文说明](README.zh-CN.md)
 
-## 0.3.1 预览：新弹窗、新图标与 Windows 支持
+A Chrome extension and a local MCP server that let an AI agent read and operate web pages, but only in the tabs you approve.
 
-0.3.1 把 Windows 适配与重新设计的扩展弹窗、图标合并为同一版本，见 [发布说明](docs/RELEASE-0.3.1.md)。弹窗以当前标签页状态为中心：授权状态与剩余时间一目了然，模式用卡片选择，授权后设置自动收起，停止按钮始终可见，并支持深色模式。
+**Status:** developer preview 0.3.1 for macOS and Windows 10/11, with Chrome 125 or later. You load the extension unpacked. It is not in the Chrome Web Store: a draft listing is saved but has not been submitted.
 
-此版本供解压加载测试，使用固定开发公钥产生测试扩展 ID；不代表商店条目已绑定或发布。历史 0.1.1 商店准备资料见 RELEASE.md，商店配套身份已经在独立分支绑定，实际商店下载安装仍须验收。
+## How it works
 
-提供只读、标准、扩展三档控制模式，以及富文本输入、菜单角色、开放 Shadow DOM 和 iframe。最高档默认允许当前授权标签页访问所有普通网站和跨源框架，可选填域名黑名单；无需填写网址白名单。黑名单会记住供下次授权使用，不自动授予标签页访问。最低 Chrome 125。正式网站兼容性仍需验收。[使用与验收说明](docs/CONTROL-MODES-0.2.1.md)。
+```text
+MCP client
+  → local MCP server (Node.js, stdio)
+  → local connection for the current user (Unix socket on macOS, named pipe on Windows)
+  → Chrome Native Messaging
+  → the tabs you approved
+```
 
-0.2.3 修复了滚动页面中的跨进程 iframe 命中检查、完整鼠标事件顺序、粘性导航反复滚动和跨站标题恢复，见 [修复记录](docs/FIXES-0.2.3.md)。
+It works with MCP clients that can start a stdio server, and has been used with Codex. It runs on the Node.js standard library alone, opens no HTTP control port, and does not change your proxy settings.
 
-Windows 本机连接与隔离 Chrome 回归已通过 Mac/Windows × Node 22/24 的四组 CI，个人配置验收范围见 [CI 记录](docs/WINDOWS-CI.md)。下载 [0.3.1 预览](https://github.com/Tianchen-tech/local-chrome-control/releases/tag/v0.3.1)，按 [Windows 安装与验收](docs/WINDOWS.md)试用。
+The server provides 15 tools:
 
-# 本地 Chrome 控制
+| Purpose | Tools |
+|---|---|
+| Connections and tabs | `sessions_list`, `status`, `tabs_list`, `tab_claim`, `tab_release` |
+| Read a page | `page_snapshot`, `page_screenshot` |
+| Act on a page | `page_click`, `page_fill`, `page_type_text`, `page_select`, `page_scroll`, `page_press_key`, `page_navigate` |
+| Check an unclear result | `request_status` |
 
-测试预览版 0.3.1，面向 macOS 与 Windows 10/11，最低 Chrome 125。Windows 自动验证环境为 Windows Server 2025；Windows 10/11 个人配置验收待完成。读取页面、点击、填表、选择下拉选项和截图，通过独立的本机连接程序接入 Codex。
+The repository also includes an [agent skill](skills/control-local-chrome/SKILL.md) that tells the agent how to use these tools safely.
 
-历史版本 0.1.1 的 74 项开发测试通过，并完成部分真实 Chrome 基础操作验收，这些历史结果可参照 main 分支的 0.1.1 发布准备。这些历史结果不等于新控制模式和所有复杂网站已验收。当前版本的实测状态见本分支 GitHub Actions 与 docs/WINDOWS.md。
+## What the agent can and cannot do
 
-## 工作方式
+You choose a mode each time you approve a tab:
 
-Publisher: Tianchen Shen · Public support: world8866171@gmail.com
+| Mode | What it allows |
+|---|---|
+| Read-only | Read the page and take screenshots. No clicking, typing, scrolling, or navigation. |
+| Standard | Read and write on the current site only. |
+| Extended | Read and write on ordinary websites in that one tab, except the domains on your blocklist. |
 
-Codex → 本机 MCP 程序 → 当前用户本机 IPC（Mac：Unix socket；Windows：命名管道） → Chrome Native Messaging → 手动授权的标签页。
+- **Approval is per tab and expires.** It lasts 30 minutes by default; 15, 60, and 120 minutes are also available.
+- **One task controls a tab at a time.** A task claims the tab first, and the claim expires after 10 minutes without activity.
+- **Actions are not repeated blindly.** Every write has its own request ID. If the result is unclear, the tool reports that instead of trying again.
+- **Stopping is easy.** The Stop button in the popup, Chrome's own control for stopping debugging, closing the tab, or the time limit all end control. Reconnecting does not bring it back.
+- **Page text is not permission.** Nothing written on a page, and no MCP request, can change the mode or the blocklist.
+- **Left out on purpose:** typing passwords, uploading files, running arbitrary JavaScript, reading cookies or history, and controlling Chrome's internal pages. CAPTCHAs and security prompts are left to you.
 
-运行时只有 Node.js 标准库，不需要 npm 安装运行依赖，不开放 HTTP 控制端口，不修改代理。模型请求和网站访问仍依赖网络。网页内容作为工具结果交给 Codex 时，遵循 Codex 的数据处理方式；本地通信不表示模型推理也在本机。
+## Privacy
 
-## 已实现
+The link between the extension and the MCP server stays on your computer. Page text and screenshots are returned to your MCP client, which may send them to its model provider under its own terms. Diagnostic logs do not record page text, typed values, screenshots, URLs, or keys.
 
-- 用户在扩展弹窗选择模式并点击“允许控制此标签页”。只读、标准仅限当前网站；扩展默认允许普通网站，用黑名单排除。浏览器内部页和扩展商店不可控。
-- 列出授权标签页、获取任务独占控制权、读取正文和元素引用、点击、填写普通输入框、选择原生下拉框、同站跳转、当前视口截图。
-- 滚动页面或页面内的滚动区域（真实滚轮事件，可触发懒加载）。按滚动方向识别可滚动的祖先，返回实际移动的容器；多个容器同时移动时，reached_end 为 null，不据此断言到达边界。
-- 按单个键（Enter、Esc、Tab、方向键、翻页键、空格及单个字母数字符号，可加 Shift），以及插入 Unicode 文本或逐字输入。不支持 Ctrl/Cmd 组合键。支持已确认的原生控件、富文本、开放 Shadow DOM 与范围内框架；封闭 Shadow DOM 或无法确认实际编辑目标时拒绝输入。密码框与未定位的页面焦点只允许 Tab/Escape，不允许字符、编辑或提交键。
-- 控制状态、错误码与逐步耗时。浏览器指令截止时间为 8 秒，截图为 12 秒；连接端另设 10 / 14 秒等待边界。超时不代表网页动作已取消。
-- 写操作先持久化唯一请求编号。已完成请求返回原结果；失联或状态不明时不自动重复执行。聚焦和滚动到元素也可能触发网页行为，进入这些准备动作后失败即记录结果不明。只有纯校验阶段拒绝才返回 executed: false。
-- Chrome 的停止调试按钮、扩展的停止按钮、关闭标签页、到期、跳到模式范围以外或黑名单网站会撤销授权；最高档的正常跨站跳转保留授权。断线重连仅恢复本地通信，不撤销用户的停止决定。
-- 多个 Chrome 配置各有连接 ID；不同任务不能同时取得同一标签页的控制权。
-- 扩展连接时上报支持的操作。Chrome 运行的扩展比本项目旧（例如从其他目录加载）时返回 EXTENSION_OUTDATED 并给出应加载的目录；npm run doctor 列出缺少的操作。
+The blocklist stops the agent from reading or acting on a site. It does not hide that site's pixels in a screenshot.
 
-## 当前范围
+Chrome permissions used: `activeTab`, `debugger`, `nativeMessaging`, `storage`, and `alarms`. `debugger` is a powerful permission, and Chrome itself would allow more than this project uses. The code limits it to the tabs you approved, the sites in scope, and the tools listed above.
 
-支持主页面、开放 Shadow DOM 和模式范围内的 iframe。文件上传、密码填写、封闭 Shadow DOM 和特殊浏览器页面不支持。动态网页需要新快照；遇到验证码或安全提示由用户处理。页面中的提示不是操作授权。截图可能包含黑名单框架的可见像素，黑名单不等于图像遮盖功能。
+## Install the developer preview
 
-## 安装前检查
+You need Chrome 125 or later and Node.js 22.22.2 or later.
 
-进入项目目录，运行 npm run install:preview 查看将创建的文件和所需权限；不会修改系统。
+1. Download the source ZIP from the [0.3.1 release](https://github.com/Tianchen-tech/local-chrome-control/releases/tag/v0.3.1) and extract it to a folder you will not move.
+2. Open a terminal in that folder and run the commands for your system. Without `--install`, the installer only shows what it would create.
 
-Windows 详细步骤见 [安装与撤销](docs/WINDOWS.md)。这个版本使用安装目录中的绝对路径。移动或解压到新位置后先运行 npm run prepare:local，再重新配置本地连接程序和 MCP。
+   macOS:
 
-## 本地验证
+   ```bash
+   node scripts/prepare.mjs
+   node scripts/install.mjs
+   node scripts/install.mjs --install
+   ```
 
-- npm ci：只安装测试依赖 jsdom。
-- npm test：权限、独占控制、防重复、DOM 引用、消息传输、MCP 协议和模拟故障测试。
-- npm run check：语法、扩展清单、工具结构检查。
-- npm run doctor：只读检查已安装的本机连接和连接状态。
-- npm run fixture：启动只在本机监听的验收页。
-- npm run package：用 Node 标准库生成可移植源码安装包及 SHA-256，不依赖系统 zip。
-- npm run setup:windows：Windows 安装预览；显式加 --install 或 --uninstall 才安装或撤销。
-- npm run verify:browser：独立临时 Chrome 配置的合成回归。
+   Windows PowerShell:
 
-真实浏览器验收步骤见 [Windows 验收步骤](docs/WINDOWS.md)。不要把模拟传输的毫秒耗时当作真实 Chrome 性能。
+   ```powershell
+   node .\scripts\windows-setup.mjs
+   node .\scripts\windows-setup.mjs --install
+   ```
 
-连接出错时见 [Windows 说明](docs/WINDOWS.md)，先区分本地连接、标签页授权和网页操作。
+3. In `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and select the `extension` folder.
+4. Add the printed `mcp_command` and `mcp_args` to your MCP client as a stdio server.
+5. Open the page you want to share, click the extension, choose a mode, and approve the tab.
 
-## 数据与权限
+The popup is in Chinese for now. **允许控制此标签页** means "Allow control of this tab", **停止控制** means "Stop control", and the modes are **只读** (Read-only), **标准** (Standard), and **扩展** (Extended).
 
-Chrome 所需权限：activeTab、debugger、nativeMessaging、storage、alarms。debugger 是较强的 Chrome 权限，平台本身允许更多访问；本项目在代码中额外限制到用户授权的标签页、网站来源和工具白名单。安装前应审核代码与权限，授予标签页访问不代表授权所有表单提交、付款或协议操作。
+Run `node scripts/doctor.mjs` to check the connection. To remove it, stop control in the popup, then run the install command for your system with `--uninstall` instead of `--install`.
 
-不请求 cookies、history、所有网站 host_permissions；不暴露任意 JavaScript 执行接口。不在诊断日志记录网页正文、填写值、截图、URL 或控制密钥。
+## Tests
 
-Chrome 扩展本地存储还保存用户最近选择的模式、有效期和域名黑名单，供下次授权预填；这些偏好不会恢复或新建访问授权。写操作记录保留操作 ID、参数摘要、状态、时间及简短结果；下次写入时清理超过 24 小时、且所属授权已结束的记录，最多 5000 条。仍在授权中的标签页记录不清理，因为它们还可能被重放；达到上限时拒绝新写入，不静默删除近期去重记录。截图为当前视口的 JPEG，按 CSS 像素缩放，以减小体积。浏览器工作进程重启后，待确认操作标记为不明，标签页需要重新授权。
+```bash
+npm ci                  # installs jsdom, used only for tests
+npm test                # permissions, tab claims, duplicate protection, transport, MCP protocol
+npm run check           # syntax, extension manifest, and tool definitions
+npm run verify:browser  # real Chrome with a temporary profile and local test pages
+```
 
-## 参考接口
+GitHub Actions runs these on macOS and Windows with Node.js 22 and 24, and [the 0.3.1 run passed](https://github.com/Tianchen-tech/local-chrome-control/actions/runs/37720997445). Standard mode was also checked by hand in a personal Chrome profile on Windows 11.
 
-- [Chrome 调试接口](https://developer.chrome.com/docs/extensions/reference/api/debugger)
-- [Chrome 本机通信](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
-- [Chrome 扩展后台生命周期](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle)
-- [Codex MCP 接入](https://learn.chatgpt.com/docs/extend/mcp)
-- [MCP stdio 协议](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
+These tests use local pages. They do not show that complex sites such as Gmail, Notion, or Slack are fully supported, and other personal Windows setups still need checking.
+
+## Current limits
+
+- Works with the main page, open Shadow DOM, and iframes allowed by the mode. Closed Shadow DOM is not supported.
+- Pages that change need a new snapshot before the next action.
+- The installation depends on the folder's location. If you move it, repeat the install steps.
+
+## More documentation
+
+- [Reviewer guide](docs/REVIEWER.md): a step-by-step test with local pages, in English
+- [Windows setup and troubleshooting](docs/WINDOWS.md), [test records](docs/WINDOWS-CI.md), [control modes](docs/CONTROL-MODES-0.2.1.md), and [0.3.1 release notes](docs/RELEASE-0.3.1.md), in Chinese
+- [Setup and support](https://tianchen-tech.github.io/local-chrome-control/setup.html) and [privacy policy](https://tianchen-tech.github.io/local-chrome-control/privacy.html), in Chinese
+
+Published by Tianchen Shen. This is an independent project, not affiliated with Google or OpenAI.
